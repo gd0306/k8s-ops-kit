@@ -1,0 +1,104 @@
+# Deployment - 生产级配置
+# 包含：资源限制、健康检查、优雅关闭、拓扑分散、滚动更新策略
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+  labels:
+    app: my-app
+    version: v1
+    environment: production
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5          # 保留 5 个历史版本用于回滚
+  selector:
+    matchLabels:
+      app: my-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                  # 滚动更新时最多多出 1 个 Pod
+      maxUnavailable: 0            # 更新期间不允许有不可用的 Pod
+  template:
+    metadata:
+      labels:
+        app: my-app
+        version: v1
+    spec:
+      terminationGracePeriodSeconds: 30   # 优雅关闭等待时间
+      # --- 拓扑分散约束：Pod 分布在不同节点 ---
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: my-app
+      containers:
+        - name: my-app
+          image: my-app:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # --- 环境变量 ---
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: my-app-secret
+                  key: db-password
+          envFrom:
+            - configMapRef:
+                name: my-app-config
+          # --- 资源限制 ---
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          # --- 健康检查 ---
+          startupProbe:              # 启动探针（慢启动应用适用）
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          livenessProbe:             # 存活探针
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 0
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:            # 就绪探针
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            failureThreshold: 3
+          # --- 生命周期钩子 ---
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]  # 确保流量排空
+          # --- 安全上下文 ---
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      # --- 服务账户 ---
+      serviceAccountName: my-app-sa

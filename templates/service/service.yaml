@@ -1,0 +1,60 @@
+# Service 模板集合
+---
+# ClusterIP（集群内部访问）
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-clusterip
+spec:
+  type: ClusterIP
+  selector:
+    app: my-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+---
+# NodePort（通过节点端口访问）
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-nodeport
+spec:
+  type: NodePort
+  selector:
+    app: my-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30080       # 可选，不指定则自动分配 30000-32767
+---
+# LoadBalancer（云环境负载均衡）
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-lb
+spec:
+  type: LoadBalancer
+  selector:
+    app: my-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+# Headless Service（用于 StatefulSet）
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-headless
+spec:
+  type: ClusterIP
+  clusterIP: None           # Headless 关键配置
+  selector:
+    app: my-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

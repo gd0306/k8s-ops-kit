@@ -1,0 +1,37 @@
+# CronJob 模板
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: my-cronjob
+spec:
+  schedule: "0 2 * * *"              # 每天凌晨 2 点执行
+  # schedule 格式: 分 时 日 月 周
+  # "*/5 * * * *"   每 5 分钟
+  # "0 * * * *"     每小时
+  # "0 0 * * 0"     每周日午夜
+  timeZone: "Asia/Shanghai"           # 时区（K8s 1.27+ 稳定）
+  concurrencyPolicy: Forbid           # Allow / Forbid / Replace
+  successfulJobsHistoryLimit: 3       # 保留成功历史数
+  failedJobsHistoryLimit: 3           # 保留失败历史数
+  startingDeadlineSeconds: 200        # 超过截止时间则跳过
+  jobTemplate:
+    spec:
+    backoffLimit: 3                   # 失败重试次数
+    activeDeadlineSeconds: 600        # 单次 Job 超时时间
+    template:
+      spec:
+        restartPolicy: OnFailure
+        containers:
+          - name: job
+            image: busybox:1.36
+            command:
+              - /bin/sh
+              - -c
+              - echo "Running scheduled task at $(date)"
+            resources:
+              requests:
+                cpu: "100m"
+                memory: "64Mi"
+              limits:
+                cpu: "500m"
+                memory: "128Mi"

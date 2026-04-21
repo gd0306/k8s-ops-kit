@@ -1,0 +1,3 @@
+*.tar.gz
+k8s-logs-*/
+.DS_Store
